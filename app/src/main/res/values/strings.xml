@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">PCTC</string>
+    <string name="guard_description">PCTC Helper is optional. It keeps this phone in console mode: it closes the pull-down panel, shows a small PCTC button inside games to get back home, lets a fingerprint-sensor swipe return to PCTC, and saves a screenshot when you hold SELECT on your controller. It only looks at the SELECT button and never reads what you type.</string>
+</resources>

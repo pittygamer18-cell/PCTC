@@ -1,0 +1,34 @@
+# Build output (APKs go in GitHub Releases, not in the code)
+.gradle/
+.kotlin/
+/build/
+/app/build/
+/app/release/
+/app/debug/
+*.apk
+*.aab
+*.apks
+
+# Android Studio / this PC only (local.properties holds your PC's SDK path)
+/local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys: never publish these
+*.jks
+*.keystore
+keystore.properties
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# PCTC Server's own settings: holds the pairing keys of your phones
+pctc-server/pctc_config.json
+pctc-server/*.tmp
+__pycache__/
+*.pyc

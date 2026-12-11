@@ -1,0 +1,133 @@
+[
+  {
+    "id": "nds",
+    "name": "Nintendo DS",
+    "short": "NDS",
+    "color": "#00e5ff",
+    "ext": [
+      "nds",
+      "dsi",
+      "zip",
+      "7z"
+    ],
+    "emulators": [
+      {
+        "name": "melonDS",
+        "pkg": "me.magnum.melonds",
+        "activity": "me.magnum.melonds.ui.emulator.EmulatorActivity",
+        "uriExtra": "uri"
+      }
+    ],
+    "thumbs": {
+      "*": "Nintendo - Nintendo DS",
+      "dsi": "Nintendo - Nintendo DSi"
+    }
+  },
+  {
+    "id": "n64",
+    "name": "Nintendo 64",
+    "short": "N64",
+    "color": "#00ffa3",
+    "ext": [
+      "z64",
+      "n64",
+      "v64",
+      "zip",
+      "7z"
+    ],
+    "emulators": [
+      {
+        "name": "M64Plus FZ Pro",
+        "pkg": "org.mupen64plusae.v3.fzurita.pro",
+        "activity": "paulscode.android.mupen64plusae.SplashActivity"
+      },
+      {
+        "name": "M64Plus FZ",
+        "pkg": "org.mupen64plusae.v3.fzurita",
+        "activity": "paulscode.android.mupen64plusae.SplashActivity"
+      }
+    ],
+    "thumbs": {
+      "*": "Nintendo - Nintendo 64"
+    }
+  },
+  {
+    "id": "psp",
+    "name": "PlayStation Portable",
+    "short": "PSP",
+    "color": "#b388ff",
+    "ext": [
+      "iso",
+      "cso",
+      "chd",
+      "pbp"
+    ],
+    "emulators": [
+      {
+        "name": "PPSSPP Gold",
+        "pkg": "org.ppsspp.ppssppgold",
+        "activity": "org.ppsspp.ppsspp.PpssppActivity"
+      },
+      {
+        "name": "PPSSPP",
+        "pkg": "org.ppsspp.ppsspp",
+        "activity": "org.ppsspp.ppsspp.PpssppActivity"
+      }
+    ],
+    "thumbs": {
+      "*": "Sony - PlayStation Portable"
+    }
+  },
+  {
+    "id": "ps1",
+    "name": "PlayStation",
+    "short": "PS1",
+    "color": "#ff5c8a",
+    "ext": [
+      "chd",
+      "pbp",
+      "m3u",
+      "cue",
+      "iso"
+    ],
+    "emulators": [],
+    "thumbs": {
+      "*": "Sony - PlayStation"
+    }
+  },
+  {
+    "id": "gb",
+    "name": "Game Boy / Advance",
+    "short": "GBA",
+    "color": "#ffb300",
+    "ext": [
+      "gb",
+      "gbc",
+      "gba",
+      "zip"
+    ],
+    "emulators": [
+      {
+        "name": "RetroArch Plus",
+        "pkg": "com.retroarch.aarch64",
+        "retroarchCore": "mgba_libretro_android.so"
+      },
+      {
+        "name": "RetroArch",
+        "pkg": "com.retroarch",
+        "retroarchCore": "mgba_libretro_android.so"
+      },
+      {
+        "name": "RetroArch",
+        "pkg": "com.retroarch.ra32",
+        "retroarchCore": "mgba_libretro_android.so"
+      }
+    ],
+    "thumbs": {
+      "*": "Nintendo - Game Boy Advance",
+      "gba": "Nintendo - Game Boy Advance",
+      "gbc": "Nintendo - Game Boy Color",
+      "gb": "Nintendo - Game Boy"
+    }
+  }
+]
