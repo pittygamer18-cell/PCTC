@@ -13,6 +13,7 @@ then play phone games, emulator games and PC-streamed games from one place, with
 - All your games in one menu: phone games, Nintendo DS, Nintendo 64, Game Boy / Advance, PSP and PlayStation
   (through emulators you install), plus PC games through Moonlight or Steam Link
 - Theme Studio: 11 themes, plus your own HUD colors, glow, fonts, backgrounds and text size
+- Notifications tab: every app's notifications in one place, opened and cleared with your controller
 - Console-style settings for controllers, gameplay, emulators, audio, servers and players
 - Servers tab: watch your PCs, Minecraft Java and Bedrock servers, Jellyfin or Plex and game servers, with status,
   response-time graphs, PC specs, temperatures and drive space, tips to keep each one running, offline warnings
@@ -35,6 +36,11 @@ and you use game files you own.
 3. Optional console lockdown: Settings › Gameplay › Console lockdown helper opens Android's Accessibility settings;
    turn on **PCTC Helper** there. It hides the pull-down panel, adds a floating PCTC button in games and lets you
    take screenshots by holding SELECT.
+4. Optional notifications tab: open Notifications in PCTC and press A to turn on **Notification access** for PCTC.
+
+If Android says **"Restricted setting"** when you turn on PCTC Helper or Notification access (Android 13 and newer do
+this for apps installed from a file), open Android Settings › Apps › PCTC, tap the **⋮** menu › **Allow restricted
+settings**, then try again.
 
 ## Servers tab
 Add any server with **Servers › + Add server**: a Minecraft Java or Bedrock server, a website or media server

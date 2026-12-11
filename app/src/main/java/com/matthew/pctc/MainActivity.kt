@@ -125,6 +125,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        PctcNotificationService.onChange = null
         try { tts?.shutdown() } catch (ignored: Exception) { }
         try { unregisterReceiver(screenReceiver) } catch (ignored: Exception) { }
         super.onDestroy()
@@ -154,8 +155,12 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean("dnd_set_by_nova", false).apply()
     }
 
+    private val notifPing = Runnable { js("window.hudEvent && window.hudEvent('notif')") }
+
     override fun onResume() {
         super.onResume()
+        PctcNotificationService.onChange = { main.removeCallbacks(notifPing); main.postDelayed(notifPing, 250) }
+        PctcNotificationService.rebind(this)
         launchedOther = false
         restoreDnd()
         hideSystemBars()
@@ -889,6 +894,25 @@ class MainActivity : Activity() {
         // ── home server + transfers ──
         "http" -> NovaNet.http(a).toString()
         "discover" -> NovaNet.discover(a.optInt("timeout", 2500)).toString()
+        // ── notifications tab ──
+        "notifAccess" -> JSONObject().put("granted", PctcNotificationService.accessGranted(this))
+            .put("connected", PctcNotificationService.instance != null).toString()
+        "notifAccessOpen" -> {
+            main.post {
+                val direct = if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, PctcNotificationService.component(this).flattenToString()) else null
+                try { startActivity(direct ?: Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                catch (e: Exception) { try { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } catch (ignored: Exception) { } }
+            }
+            "{\"ok\":true}"
+        }
+        "notifications" -> {
+            PctcNotificationService.rebind(this)
+            PctcNotificationService.list(this).toString()
+        }
+        "notifOpen" -> JSONObject().put("ok", PctcNotificationService.open(this, a.optString("key"))).toString()
+        "notifDismiss" -> JSONObject().put("ok", PctcNotificationService.dismiss(a.optString("key"))).toString()
+        "notifClear" -> JSONObject().put("ok", PctcNotificationService.clearAll()).toString()
         "tcpPing" -> NovaNet.tcpPing(a).toString()
         "mcStatus" -> NovaNet.mcStatus(a).toString()
         "wol" -> NovaNet.wake(a).toString()

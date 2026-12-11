@@ -618,6 +618,34 @@ body.narrow .svgrid{grid-template-columns:minmax(0,1fr)}
 .chip{font-family:var(--f-mono);font-size:var(--t-xs);padding:calc(.2*var(--vh,1vh)) calc(.7*var(--vw,1vw));border:1px solid rgba(var(--c-rgb),.4);border-radius:99px}
 .knote{margin:calc(-.4*var(--vh,1vh)) 0 calc(1*var(--vh,1vh));text-align:center}
 
+/* ── endless rail ── */
+nav.loop{scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent 0,#000 11%,#000 89%,transparent 100%);mask-image:linear-gradient(transparent 0,#000 11%,#000 89%,transparent 100%)}
+nav.loop::-webkit-scrollbar{display:none}
+nav.loop .ri{transition:background .18s ease,opacity .18s ease}
+/* ── notifications ── */
+.ntstat{cursor:pointer}.ntstat.on .sic{color:var(--c);animation:pulse 2.4s ease-in-out infinite}
+#vNotifs{flex-direction:column;gap:calc(.6*var(--vh,1vh));padding-top:calc(1.6*var(--vh,1vh))}
+#vNotifs .panel{cursor:pointer}
+#vNotifs .panel b{color:var(--c)}
+.nthead .sec{margin-top:0}
+.ntl{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:calc(.9*var(--vh,1vh));padding:0 calc(.6*var(--vw,1vw)) calc(2*var(--vh,1vh)) 0}
+.ntc{display:flex;gap:calc(1.1*var(--vw,1vw));align-items:flex-start;padding:calc(1.2*var(--vh,1vh)) calc(1.1*var(--vw,1vw));border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);border-radius:var(--rad);cursor:pointer;flex:none;position:relative}
+.ntc.sel{border-color:var(--c);background:linear-gradient(90deg,rgba(var(--c-rgb),.2),rgba(var(--c-rgb),.04));box-shadow:0 0 calc(14px*var(--glow)) rgba(var(--c-rgb),.3)}
+.ntc.sel:before{content:"";position:absolute;left:0;top:12%;bottom:12%;width:3px;background:var(--c);box-shadow:0 0 calc(10px*var(--glow)) var(--c)}
+.ntc.ongoing{border-style:dashed}
+.nti{flex:none;width:max(36px,calc(7.4*var(--vh,1vh)));height:max(36px,calc(7.4*var(--vh,1vh)));border-radius:max(8px,calc(1.6*var(--vh,1vh)));overflow:hidden;display:grid;place-items:center;background:rgba(var(--c-rgb),.16);color:var(--c);font-family:var(--f-head);font-weight:800;font-size:var(--t-s)}
+.nti img{width:100%;height:100%;object-fit:cover}
+.ntt{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(.35*var(--vh,1vh))}
+.nta{display:flex;align-items:baseline;gap:calc(.8*var(--vw,1vw));font-family:var(--f-mono);font-size:var(--t-xs);color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+.nta b{color:var(--c2);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nta span{white-space:nowrap}
+.ntn{font-weight:700;font-size:var(--t-m);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ntx{font-size:var(--t-s);color:#c9bfdc;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.ntempty{margin:auto;display:flex;flex-direction:column;align-items:center;gap:calc(1*var(--vh,1vh));color:var(--dim);text-align:center}
+.ntempty svg.ic{width:max(44px,calc(10*var(--vh,1vh)));height:max(44px,calc(10*var(--vh,1vh)));color:var(--c);opacity:.7}
+.ntempty b{font-family:var(--f-head);font-weight:800;letter-spacing:.16em;color:var(--ink);font-size:var(--t-m)}
+.ntempty span{font-size:var(--t-s)}
+
 </style>
 </head>
 <body class="zone-rail">
@@ -630,6 +658,7 @@ body.narrow .svgrid{grid-template-columns:minmax(0,1fr)}
     <div class="logo">PCTC<i>//</i></div><span class="vchip" id="ver"></span>
     <div class="crumb" id="crumb"></div>
     <div class="stats">
+      <div class="stat ntstat" id="ntStat"></div>
       <div class="stat" id="netStat"></div>
       <div class="stat"><span class="dot" id="ctrlDot"></span><span id="ctrlTxt">CTRL</span></div>
       <div class="stat"><div class="batt" id="batt"><i style="width:80%"></i></div><span class="v" id="battTxt">--%</span></div>
@@ -643,6 +672,7 @@ body.narrow .svgrid{grid-template-columns:minmax(0,1fr)}
     <section class="view" id="vGames"></section>
     <section class="view scroller" id="vApps"></section>
     <section class="view" id="vServers"></section>
+    <section class="view" id="vNotifs"></section>
     <section class="view scroller" id="vStats"></section>
     <section class="view scroller" id="vAlbum"></section>
     <section class="view scroller" id="vCols"><div class="list" id="colList"></div></section>
@@ -695,7 +725,7 @@ body.narrow .svgrid{grid-template-columns:minmax(0,1fr)}
 <script>
 "use strict";
 {
-const PCTC_VERSION = "1.1";
+const PCTC_VERSION = "1.2";
 /* ═════════ Native bridge ═════════
  * Same HUD bridge as NOVA: HUD.call(id, method, json) → window.__hudResolve(id, value).
  * Methods used: systems · games{system,refresh} · apps · battery · controller · net* · guard · setGuard{key,on} · openAccessibility
@@ -762,6 +792,11 @@ const Mock = {
   launch: () => ({ok:true}), openApp: () => ({ok:true}), pickFolder: () => ({ok:false}), cover: () => "", appIcon: () => "",
   quick: () => ({ok:true}), openSettings: () => ({ok:true}), homeSettings: () => ({ok:true}), getEmulator: () => ({ok:true}), appDetails: () => ({ok:true}),
   deviceName: () => "Phone", openUrl: () => ({ok:true}), wol: () => ({ok:true}),
+  notifAccess: () => ({granted:true, connected:true}), notifAccessOpen: () => ({ok:true}),
+  notifications: () => MockNotifs.list.slice(),
+  notifOpen: ({key}) => { const n = MockNotifs.list.find(x => x.key === key); if (n && !n.ongoing) MockNotifs.list = MockNotifs.list.filter(x => x !== n); return {ok:!!n}; },
+  notifDismiss: ({key}) => { MockNotifs.list = MockNotifs.list.filter(x => x.key !== key || !x.clearable); return {ok:true}; },
+  notifClear: () => { MockNotifs.list = MockNotifs.list.filter(x => !x.clearable); return {ok:true}; },
   discover: () => wait(1200).then(() => [{app:"pctc-server", name:"GAMING PC", host:"192.168.1.20", port:8790}]),
   http: a => mockHttp(a),
   mcStatus: ({host, port, edition}) => host === "192.168.1.20" && edition === "java" && port === 25565
@@ -769,6 +804,15 @@ const Mock = {
     : wait(1800).then(() => ({ok:false, error:"Timed out"})),
   tcpPing: ({host}) => host === "192.168.1.20" ? wait(40).then(() => ({ok:true, ms:6})) : wait(900).then(() => ({ok:false, error:"Connection refused"}))
 };
+/* preview stand-in for a phone's notifications (sample text, not real messages) */
+const MockNotifs = {list:(() => { const t = Date.now(), m = 60000; return [
+  {key:"n1", pkg:"com.discord", app:"Discord", title:"#minecraft-server", text:"Steve: server's back up, hop on!", time:t - 2 * m, clearable:true},
+  {key:"n2", pkg:"com.google.android.apps.messaging", app:"Messages", title:"Alex", text:"you coming to game night saturday?", time:t - 14 * m, clearable:true},
+  {key:"n3", pkg:"com.spotify.music", app:"Spotify", title:"Now playing", text:"Lo-fi beats to game to", time:t - 25 * m, ongoing:true, clearable:false, media:true},
+  {key:"n4", pkg:"com.google.android.youtube", app:"YouTube", title:"New video from your subscriptions", text:"Speedrunning every Mario Kart track in one sitting", time:t - 70 * m, clearable:true},
+  {key:"n5", pkg:"com.valvesoftware.android.steam.community", app:"Steam", title:"Winter Sale", text:"A game on your wishlist is 60% off.", time:t - 190 * m, clearable:true}]; })()};
+setTimeout(() => { if (IS_NATIVE) return; MockNotifs.list.unshift({key:"n6", pkg:"com.google.android.gm", app:"Gmail", title:"Your order has shipped", text:"Your new controller is on its way.", time:Date.now(), clearable:true}); if (window.hudEvent) window.hudEvent("notif"); }, 45000);
+
 /* preview stand-in for a PC running PCTC Server (sample specs, not a real PC) */
 const MockPC = {keep_awake:false, t0:Date.now(), svc:[{name:"Minecraft", port:25565}, {name:"Jellyfin", url:"http://127.0.0.1:8096/health"}]};
 function mockHttp(a){
@@ -796,7 +840,7 @@ const store = {
   del(k){ try { localStorage.removeItem("pctc." + k); } catch (e) {} }
 };
 const CFG_DEF = {sound:true, music:true, musicVol:1, rumble:2, boot:true, low:false, clock24:false, boxart:"wifi", awake:true, launchFx:true,
-  startOn:"home", appsTab:true, sort:"az", holdSleep:true, srvEvery:30, srvBg:true, srvAlerts:true, srvHome:true};
+  startOn:"home", appsTab:true, sort:"az", holdSleep:true, srvEvery:30, srvBg:true, srvAlerts:true, srvHome:true, notifTab:true, notifPop:true, notifHome:true, notifMute:[]};
 const cfg = Object.assign({}, CFG_DEF, store.get("cfg", {}));
 const saveCfg = () => store.set("cfg", cfg);
 let profiles = store.get("profiles", null);
@@ -893,6 +937,7 @@ const ICONS = {
   play:`<path d="M8 5.5v13l10.5-6.5Z"/>`,
   plus:`<path d="M12 5v14M5 12h14"/>`,
   stream:`<rect x="2.5" y="4" width="19" height="12.5" rx="1.6"/><path d="M8 20.5h8"/><path d="M10 7.8v5l4.2-2.5Z"/>`,
+  bell:`<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.2H4.4Z"/><path d="M10 20.6a2.1 2.1 0 0 0 4 0"/>`,
   server:`<rect x="3.5" y="4" width="17" height="6.5" rx="1.4"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.4"/><circle class="f" cx="7" cy="7.25" r="1.1"/><circle class="f" cx="7" cy="16.75" r="1.1"/><path d="M11 7.25h6M11 16.75h6"/>`,
   tower:`<rect x="6.5" y="2.5" width="11" height="19" rx="1.6"/><path d="M9.5 6h5M9.5 9h5"/><circle cx="12" cy="15.5" r="2.4"/>`,
   cube:`<path d="M12 2.8 20.5 7.5v9L12 21.2 3.5 16.5v-9Z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9.2"/>`,
@@ -1358,16 +1403,17 @@ const totalTime = pid => Object.values(store.get("p." + pid + ".stats", {})).red
 function buildRail(){
   const keep = curRail() && railId(curRail());
   const kid = isKid(), limited = isLimited();
-  S.rail = [{kind:"home", ic:"home", name:"Home"}, {kind:"search", ic:"search", name:"Search"}, {kind:"all", ic:"all", name:"All Games"},
-      {kind:"recent", ic:"recent", name:"Recent"}, {kind:"cols", ic:"star", name:"Favorites", color:"#ffd54a"}]
+  S.rail = [{kind:"home", ic:"home", name:"Home"}]
+    .concat(notifOn() ? [{kind:"notifs", ic:"bell", name:"Notifications"}] : [])
+    .concat([{kind:"search", ic:"search", name:"Search"}, {kind:"cols", ic:"star", name:"Favorites", color:"#ffd54a"}])
     .concat(!kid || phoneGames().length ? [{kind:"phone", ic:"phone", name:"Phone Games", color:PHONE.color}] : [])
     .concat(!kid || pcGames().length ? [{kind:"pc", ic:"stream", name:"PC Stream", color:PCSYS.color}] : [])
     .concat(visibleSystems().map(s => ({kind:"sys", sys:s, short:s.short, name:s.name, color:s.color})))
     .concat(!limited && cfg.appsTab ? [{kind:"apps", ic:"apps", name:"Apps"}] : [])
     .concat(!limited ? [{kind:"servers", ic:"server", name:"Servers"}] : [])
     .concat([{kind:"album", ic:"album", name:"Album"}, {kind:"troph", ic:"trophy", name:"Trophies", color:"#ffb84d"}, {kind:"stats", ic:"stats", name:"Stats"}])
-    .concat(limited ? [] : [{kind:"spacer"}, {kind:"settings", ic:"gear", name:"Settings"}]);
-  const i = keep ? S.rail.findIndex(r => r.kind !== "spacer" && railId(r) === keep) : -1;
+    .concat(limited ? [] : [{kind:"settings", ic:"gear", name:"Settings"}]);
+  const i = keep ? S.rail.findIndex(r => railId(r) === keep) : -1;
   S.ri = i >= 0 ? i : 0;
   drawRail();
 }
@@ -1378,6 +1424,7 @@ function railCount(r){
   if (r.kind === "phone") return phoneGames().length;
   if (r.kind === "apps") return deckApps().length;
   if (r.kind === "servers") return getServers().length ? svOnline() + "/" + getServers().length : "";
+  if (r.kind === "notifs") return NT.access === false ? "OFF" : notifCount() || "";
   if (r.kind === "album") return (S.shots || []).length || "";
   if (r.kind === "troph") return Object.keys(getAch()).length + "/" + ACH.length;
   if (r.kind === "pc") return pcGames().length || "";
@@ -1386,30 +1433,76 @@ function railCount(r){
   if (r.kind === "sys") return r.sys.folderSet ? romGames(r.sys).length : "—";
   return "";
 }
-function drawRail(){
-  if (!P) return;
-  $("rail").innerHTML = S.rail.map((r, i) => {
-    if (r.kind === "spacer") return `<div class="ri spacer"></div>`;
-    const off = r.kind === "sys" && (!r.sys.folderSet || !r.sys.emulator), c = sysCol(r.color);
-    return `<div class="ri ${i === S.ri ? "sel" : ""} ${off ? "off" : ""}" data-i="${i}" style="${c ? `--ic:${c}` : ""}">
+/* The rail loops forever: it holds three copies of the tabs, keeps the selected one centred, and quietly
+   jumps back to the middle copy when you drift into an outer one (the copies look identical, so nothing moves). */
+const RAIL = {v:0, loop:false, prog:0, settleT:null, bound:false};
+const railItems = () => $("rail").children;
+function railCopyH(){ const it = railItems(), N = S.rail.length; return it.length > N ? it[N].offsetTop - it[0].offsetTop : 0; }
+function railItemHTML(r, i, v){
+  const off = r.kind === "sys" && (!r.sys.folderSet || !r.sys.emulator), c = sysCol(r.color);
+  return `<div class="ri ${v === RAIL.v ? "sel" : ""} ${off ? "off" : ""}" data-i="${i}" data-v="${v}" style="${c ? `--ic:${c}` : ""}">
       <div class="gl">${r.short ? esc(r.short) : icon(r.ic)}</div><div class="nm">${esc(r.name)}</div><div class="ct">${esc(railCount(r))}</div></div>`;
-  }).join("");
-  const sel = $("rail").querySelector(".ri.sel"); if (sel) sel.scrollIntoView({block:"nearest"});
+}
+function drawRail(smooth){
+  if (!P) return;
+  const el = $("rail"), N = S.rail.length, keepTop = el.scrollTop;
+  if (RAIL.loop){
+    if (((RAIL.v % N) + N) % N !== S.ri || RAIL.v < 0 || RAIL.v >= 3 * N)
+      RAIL.v = [S.ri, S.ri + N, S.ri + 2 * N].reduce((a, b) => Math.abs(b - RAIL.v) < Math.abs(a - RAIL.v) ? b : a);
+  } else RAIL.v = S.ri;
+  let h = "";
+  for (let c = 0; c < (RAIL.loop ? 3 : 1); c++) S.rail.forEach((r, i) => { h += railItemHTML(r, i, c * N + i); });
+  el.innerHTML = h;
+  // only loop when the tabs don't all fit; a short list just sits still
+  if (el.clientHeight){
+    const it = railItems(), one = it[N - 1].offsetTop + it[N - 1].offsetHeight - it[0].offsetTop;
+    const want = N > 3 && one > el.clientHeight * 0.92;
+    if (want !== RAIL.loop){ RAIL.loop = want; RAIL.v = want ? N + S.ri : S.ri; el.classList.toggle("loop", want); return drawRail(false); }
+  }
+  el.classList.toggle("loop", RAIL.loop);
+  if (!RAIL.bound){ RAIL.bound = true; el.addEventListener("scroll", railFreeScroll, {passive:true}); }
+  el.scrollTop = keepTop;
+  railScroll(smooth !== false);
   queueAch();
 }
+function railScroll(smooth){
+  const el = $("rail"), it = railItems()[RAIL.v]; if (!it) return;
+  if (!RAIL.loop){ it.scrollIntoView({block:"nearest"}); return; }
+  const top = it.offsetTop - (el.clientHeight - it.offsetHeight) / 2;
+  const glide = smooth && !cfg.low && !document.body.classList.contains("calm") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  RAIL.prog = Date.now() + (glide ? 450 : 0);
+  el.scrollTo({top, behavior:glide ? "smooth" : "auto"});
+  clearTimeout(RAIL.settleT); RAIL.settleT = setTimeout(railSettle, glide ? 480 : 30);
+}
+function railMark(){ const it = railItems(); for (const x of $("rail").querySelectorAll(".ri.sel")) x.classList.remove("sel"); if (it[RAIL.v]) it[RAIL.v].classList.add("sel"); }
+function railSettle(){
+  if (!RAIL.loop) return; const N = S.rail.length;
+  if (RAIL.v >= N && RAIL.v < 2 * N) return;
+  const dir = RAIL.v < N ? 1 : -1;
+  RAIL.v += dir * N; $("rail").scrollTop += dir * railCopyH(); railMark();
+}
+function railFreeScroll(){                       // finger / mouse-wheel scrolling wraps around too
+  if (!RAIL.loop || Date.now() < RAIL.prog) return;
+  const el = $("rail"), H = railCopyH(), N = S.rail.length; if (!H) return;
+  let dir = 0;
+  if (el.scrollTop < H * 0.35) dir = 1; else if (el.scrollTop > H * 1.65) dir = -1;
+  if (!dir) return;
+  el.scrollTop += dir * H;
+  if (RAIL.v + dir * N >= 0 && RAIL.v + dir * N < 3 * N){ RAIL.v += dir * N; railMark(); }
+}
 function railMove(d){
-  S.col = null;
-  let i = S.ri;
-  do { i = (i + d + S.rail.length) % S.rail.length; } while (S.rail[i].kind === "spacer");
-  S.ri = i; beep("move"); drawRail(); showView();
+  S.col = null; const N = S.rail.length;
+  if (RAIL.loop){ if (RAIL.v < N || RAIL.v >= 2 * N) railSettle(); RAIL.v += d; S.ri = ((RAIL.v % N) + N) % N; }
+  else S.ri = (S.ri + d + N) % N;
+  beep("move"); drawRail(); showView();
 }
 function goRail(id, main){
-  const i = S.rail.findIndex(r => r.kind !== "spacer" && railId(r) === id); if (i < 0) return false;
+  const i = S.rail.findIndex(r => railId(r) === id); if (i < 0) return false;
   S.col = null; S.ri = i; drawRail(); setZone(main ? "main" : "rail"); showView(); return true;
 }
 
 /* ═════════ Views ═════════ */
-const VIEWS = ["vHome", "vGames", "vApps", "vServers", "vStats", "vAlbum", "vCols", "vTroph", "vSettings"];
+const VIEWS = ["vHome", "vGames", "vApps", "vServers", "vNotifs", "vStats", "vAlbum", "vCols", "vTroph", "vSettings"];
 function setZone(z){ S.zone = z; document.body.classList.toggle("zone-rail", z === "rail"); document.body.classList.toggle("zone-main", z === "main"); drawFoot(); }
 function show(id){ for (const v of VIEWS) $(v).classList.toggle("on", v === id); }
 function showView(){
@@ -1418,6 +1511,7 @@ function showView(){
   if (r.kind === "home"){ show("vHome"); drawHome(); }
   else if (r.kind === "settings"){ show("vSettings"); setSys(null); drawSettings(); }
   else if (r.kind === "apps"){ show("vApps"); setSys(null); drawApps(); }
+  else if (r.kind === "notifs"){ show("vNotifs"); setSys(null); drawNotifs(); loadNotifs(true); }
   else if (r.kind === "servers"){ show("vServers"); setSys(null); drawServers(); getServers().forEach(s => { const L = SV.live[s.id]; if (!L || Date.now() - L.t > 10000) svCheck(s); }); }
   else if (r.kind === "stats"){ show("vStats"); setSys(null); drawStats(); }
   else if (r.kind === "album"){ show("vAlbum"); setSys(null); loadAlbum(); }
@@ -1439,7 +1533,7 @@ function hexAv(p, cls){ const c = accentOf(p);
 function homeList(){
   const rec = recentGames().slice(0, 8).map((g, i) => Object.assign({}, g, {hk:"game", cont:i === 0}));
   const tiles = [], add = o => tiles.push(Object.assign({hk:"tile"}, o));
-  add({id:"all", name:"All Games", ic:"all", sub:[["GAMES", allGames().filter(g => !g.cont).length], ["SORT", {az:"A–Z", recent:"RECENT", most:"MOST PLAYED", system:"SYSTEM"}[cfg.sort]]], go:"all"});
+  if (notifOn() && cfg.notifHome !== false) add({id:"notifs", name:"Notifications", ic:"bell", sub:[["NEW", NT.access === false ? "OFF" : notifCount()], ["FROM", NT.access === false ? "ALLOW ACCESS" : notifApps() + " APP" + (notifApps() === 1 ? "" : "S")]], go:"notifs"});
   if (phoneGames().length) add({id:"phone", name:"Phone Games", ic:"phone", color:PHONE.color, sub:[["GAMES", phoneGames().length], ["TYPE", "ANDROID"]], go:"phone"});
   visibleSystems().forEach(s => add({id:"sys:" + s.id, name:s.name, short:s.short, color:s.color,
     sub:[["GAMES", s.folderSet ? romGames(s).length : "—"], ["CORE", s.emulator ? s.emulator.toUpperCase() : "NOT SET"]], go:"sys:" + s.id}));
@@ -2069,8 +2163,8 @@ function settingsRows(){
     rows.push({k:"FP", n:"Fingerprint swipe = home", v:!G.fpAvailable ? "NOT ON THIS PHONE" : "", d:"Swipe the fingerprint sensor to jump back to PCTC — only on phones whose sensor reports swipes.",
       toggle:G.fpAvailable ? {on:G.enabled && G.fp, set:() => flip("fp")()} : null, act:() => toast("THIS PHONE'S SENSOR DOESN'T REPORT SWIPES — USE THE FLOATING BUTTON", true)});
     tog("FX", "Launch animation", "The loading screen when a game starts. Turn off for the fastest launches.", () => cfg.launchFx, v => { cfg.launchFx = v; saveCfg(); });
-    rows.push({k:"START", n:"Start screen", d:"Where PCTC opens after you pick a player.", choice:{list:["HOME", "ALL GAMES", "LAST TAB"], i:["home", "all", "last"].indexOf(cfg.startOn),
-      set:j => { cfg.startOn = ["home", "all", "last"][j]; saveCfg(); }}});
+    rows.push({k:"START", n:"Start screen", d:"Where PCTC opens after you pick a player.", choice:{list:["HOME", "LAST TAB"], i:Math.max(0, ["home", "last"].indexOf(cfg.startOn)),
+      set:j => { cfg.startOn = ["home", "last"][j]; saveCfg(); }}});
     rows.push({k:"APPS", n:"Apps tab", d:"Hide the Apps tab for a games-only console. Phone settings stay reachable from Settings › Phone.", choice:{list:["SHOW", "HIDE"], i:cfg.appsTab ? 0 : 1,
       set:j => { cfg.appsTab = j === 0; saveCfg(); buildRail(); S.ri = S.rail.findIndex(r => r.kind === "settings"); drawRail(); }}});
     tog("AWAKE", "Keep screen on in PCTC", "Stops the phone from dimming while you browse your games.", () => cfg.awake, v => { cfg.awake = v; saveCfg(); native("keepAwake", {on:v}); });
@@ -2166,6 +2260,13 @@ function settingsRows(){
     rows.push({k:"APPS", n:"All phone apps", v:deckApps().length + " APPS", d:"Every app on the phone, ready to open. Nothing is ever deleted.", act:() => { if (!cfg.appsTab){ cfg.appsTab = true; saveCfg(); buildRail(); } goRail("apps", true); }});
     q("STORE", "Play Store", "Get more games and emulators.", () => native("openApp", {pkg:"com.android.vending"}));
     q("HOME", "Home screen app", "Pick PCTC as the phone's home screen — or switch back to your normal one any time.", () => native("homeSettings"));
+    tog("NOTIF", "Notifications tab", "Every app's notifications in one tab, opened and cleared with your controller.", () => cfg.notifTab !== false, v => { cfg.notifTab = v; saveCfg(); buildRail(); loadNotifs(true); });
+    tog("NHOME", "Notifications on Home", "Adds a Notifications cartridge to Home with how many are waiting.", () => cfg.notifHome !== false, v => { cfg.notifHome = v; saveCfg(); });
+    tog("NPOP", "Pop-ups for new notifications", "A short pop-up while you're in PCTC when something new comes in.", () => cfg.notifPop !== false, v => { cfg.notifPop = v; saveCfg(); });
+    rows.push({k:"NACC", n:"Notification access", v:NT.access ? "ON" : NT.access === false ? "OFF" : "—", d:"Android's switch that lets PCTC read notifications. Nothing leaves your phone.",
+      act:() => { native("notifAccessOpen"); if (!IS_NATIVE) toast("PREVIEW · ON THE PHONE THIS OPENS ANDROID'S NOTIFICATION ACCESS"); }});
+    if ((cfg.notifMute || []).length) rows.push({k:"NHID", n:"Hidden apps in Notifications", v:cfg.notifMute.length + " HIDDEN", d:"Show every app's notifications again.",
+      act:() => { cfg.notifMute = []; saveCfg(); toast("ALL APPS SHOWN AGAIN"); loadNotifs(true); drawSettings(); }});
   }
   if (tab === "sys"){
     tog("BOOT", "Boot animation", "The PCTC startup sequence before player select.", () => cfg.boot, v => { cfg.boot = v; saveCfg(); });
@@ -2461,7 +2562,8 @@ function enterProfile(i){
   applyTheme(P); closeProfiles();
   S.gi = {}; const last = store.get(pKey("lastTab"), null);
   S.ri = -1; buildRail(); dailyLogin();
-  const start = cfg.startOn === "all" ? "all" : cfg.startOn === "last" && last ? last : "home";
+  const start = cfg.startOn === "last" && last ? last : "home";
+  NT.first = true; NT.seen.clear(); loadNotifs(true);
   if (!goRail(start, false)) goRail("home", false);
   toast("WELCOME BACK, " + P.name);
   if (!IS_NATIVE && !S.hinted){ S.hinted = true; setTimeout(() => toast("PREVIEW · TAP AROUND, OR USE ARROWS · ENTER · ESC · Q/E · P"), 2600); }
@@ -2899,8 +3001,113 @@ function serverActions(s){
     {k:"⚙", n:"Server settings", v:"", act:() => { closeMenu(); serverSettings(s); }}]);
 }
 
+/* ═════════ Notifications: every app's notifications, console-style ═════════ */
+const NT = {list:[], access:null, sel:0, seen:new Set(), first:true, t:0, timer:null};
+const notifOn = () => cfg.notifTab !== false && !isLimited();
+const notifVisible = () => NT.list.filter(n => !(cfg.notifMute || []).includes(n.pkg));
+const notifCount = () => notifVisible().length;
+const notifApps = () => new Set(notifVisible().map(n => n.pkg)).size;
+
+function scheduleNotifs(){ clearTimeout(NT.timer); NT.timer = setTimeout(() => loadNotifs(false), 200); }
+async function loadNotifs(quiet){
+  if (!P || !notifOn()) { drawNotifBell(); return; }
+  const before = notifCount(), accBefore = NT.access;
+  const acc = await native("notifAccess");
+  NT.access = acc ? !!acc.granted : false;
+  const l = NT.access ? (await native("notifications") || []) : [];
+  NT.list = l.slice().sort((a, b) => (b.time || 0) - (a.time || 0));
+  const fresh = notifVisible().filter(n => !NT.seen.has(n.key) && !n.ongoing);
+  NT.list.forEach(n => NT.seen.add(n.key));
+  if (!NT.first && !quiet && cfg.notifPop !== false && fresh.length && !document.hidden){
+    const n = fresh[0];
+    toast("🔔 " + n.app + (n.title ? ": " + n.title : "") + (fresh.length > 1 ? "  +" + (fresh.length - 1) + " MORE" : ""));
+  }
+  NT.first = false; NT.t = Date.now();
+  drawNotifBell();
+  const r = curRail();
+  if (r && r.kind === "notifs") drawNotifs();
+  if (before !== notifCount() || accBefore !== NT.access){
+    if (!MENU.open && !GP.open && !KB.open && !PIN.open){ drawRail(false); if (r && r.kind === "home") drawHome(); }
+  }
+}
+
+function drawNotifBell(){
+  const el = $("ntStat"); if (!el) return;
+  const n = P && notifOn() && NT.access ? notifCount() : 0;
+  el.innerHTML = n ? `<span class="sic on">${icon("bell")}</span><span>${n}</span>` : "";
+  el.classList.toggle("on", n > 0);
+}
+
+function notifCardHTML(n, i){
+  const k = "app:" + n.pkg, img = covers[k];
+  return `<div class="ntc ${S.zone === "main" && i === NT.sel ? "sel" : ""} ${n.ongoing ? "ongoing" : ""}" data-nt="${i}">
+    <div class="nti" data-ck="${esc(k)}">${img ? `<img src="${img}">` : `<span>${esc(initials(n.app || "?"))}</span>`}</div>
+    <div class="ntt"><div class="nta"><b>${esc(n.app || n.pkg)}</b><span>${esc(ago(n.time))}${n.ongoing ? " · " + (n.media ? "PLAYING" : "ONGOING") : ""}</span></div>
+      ${n.title ? `<div class="ntn">${esc(n.title)}</div>` : ""}${n.text ? `<div class="ntx">${esc(n.text)}</div>` : ""}</div></div>`;
+}
+function drawNotifs(){
+  const v = $("vNotifs"); if (!v.classList.contains("on")) return;
+  if (NT.access === false){
+    v.innerHTML = `<div class="panel"><h2>NOTIFICATIONS</h2>
+      <p>See every app's notifications right here, and open or clear them with your controller.</p>
+      <p>PCTC needs <b>Notification access</b> for this. Press ${esc(bgl("A"))} and turn it on for PCTC.</p>
+      <p class="mono">IF ANDROID SAYS "RESTRICTED SETTING": OPEN PCTC'S APP INFO › ⋮ MENU › ALLOW RESTRICTED SETTINGS, THEN TRY AGAIN. NOTHING LEAVES YOUR PHONE.</p></div>`;
+    return;
+  }
+  const l = notifVisible(); NT.sel = Math.max(0, Math.min(NT.sel, l.length - 1));
+  const keep = $("ntList") ? $("ntList").scrollTop : 0;
+  const muted = (cfg.notifMute || []).length;
+  v.innerHTML = `<div class="nthead"><div class="sec">NOTIFICATIONS · ${l.length}${muted ? ` · ${muted} APP${muted === 1 ? "" : "S"} HIDDEN` : ""}</div></div>
+    <div class="ntl scroller" id="ntList">${l.length ? l.map(notifCardHTML).join("") :
+      `<div class="ntempty">${icon("bell")}<b>ALL CAUGHT UP</b><span>New notifications from your apps show up here.</span></div>`}</div>`;
+  $("ntList").scrollTop = keep;
+  const sel = v.querySelector(".ntc.sel"); if (sel) sel.scrollIntoView({block:"nearest"});
+  for (const el of v.querySelectorAll(".nti[data-ck]")){
+    const k = el.dataset.ck; if (covers[k] !== undefined) continue;
+    covers[k] = ""; native("appIcon", {pkg:k.slice(4)}).then(d => { covers[k] = d || ""; if (d) for (const e of document.querySelectorAll(`.nti[data-ck="${CSS.escape(k)}"]`)) e.innerHTML = `<img src="${d}">`; });
+  }
+}
+async function notifOpen(n){
+  if (!n) return;
+  beep("sel");
+  if (!IS_NATIVE) toast("PREVIEW · ON THE PHONE THIS OPENS " + (n.app || "THE APP").toUpperCase());
+  const r = await native("notifOpen", {key:n.key});
+  if (IS_NATIVE && !(r && r.ok)) toast("THAT NOTIFICATION CAN'T BE OPENED", true);
+  scheduleNotifs();
+}
+async function notifDismiss(n){
+  if (!n) return;
+  if (!n.clearable){ beep("err"); toast(n.app.toUpperCase() + " KEEPS THIS ONE UNTIL IT'S DONE", true); return; }
+  beep("back");
+  await native("notifDismiss", {key:n.key});
+  NT.list = NT.list.filter(x => x.key !== n.key); drawNotifs(); drawNotifBell(); drawRail(false);
+  scheduleNotifs();
+}
+function notifMenu(n){
+  openMenu("NOTIFICATIONS", n ? n.app : "", () => [].concat(
+    n ? [{k:"A", n:"Open", v:"", act:() => { closeMenu(); notifOpen(n); }},
+         {k:"X", n:"Clear this one", v:n.clearable ? "" : "CAN'T", act:() => { closeMenu(); notifDismiss(n); }},
+         {k:"APP", n:"Open " + n.app, v:"", act:() => { closeMenu(); native("openApp", {pkg:n.pkg}); }},
+         {k:"HIDE", n:"Hide " + n.app + " here", v:"ONLY IN PCTC", act:() => { cfg.notifMute = (cfg.notifMute || []).concat([n.pkg]); saveCfg(); closeMenu(); toast(n.app.toUpperCase() + " HIDDEN · SETTINGS › PHONE TO UNDO"); drawNotifs(); drawNotifBell(); drawRail(false); }}] : [],
+    [{k:"ALL", n:"Clear all", v:notifVisible().filter(x => x.clearable).length + " CLEARABLE", act:async () => { closeMenu(); beep("back"); await native("notifClear"); NT.list = NT.list.filter(x => !x.clearable); drawNotifs(); drawNotifBell(); drawRail(false); scheduleNotifs(); }},
+     {k:"⚙", n:"Notification access", v:NT.access ? "ON" : "OFF", act:() => { closeMenu(); native("notifAccessOpen"); if (!IS_NATIVE) toast("PREVIEW · ON THE PHONE THIS OPENS ANDROID'S NOTIFICATION ACCESS"); }}]));
+}
+function notifsInput(b){
+  if (NT.access === false){
+    if (b === "A"){ beep("sel"); native("notifAccessOpen"); if (!IS_NATIVE) toast("PREVIEW · ON THE PHONE THIS OPENS ANDROID'S NOTIFICATION ACCESS"); }
+    else if (b === "B" || b === "LEFT"){ beep("back"); setZone("rail"); }
+    return;
+  }
+  const l = notifVisible(), n = l[NT.sel];
+  if (b === "UP" || b === "DOWN"){ const i = Math.max(0, Math.min(l.length - 1, NT.sel + (b === "UP" ? -1 : 1))); if (i !== NT.sel){ NT.sel = i; beep("move"); drawNotifs(); } return; }
+  if (b === "B" || b === "LEFT"){ beep("back"); setZone("rail"); drawNotifs(); return; }
+  if (b === "A") notifOpen(n);
+  else if (b === "X") notifDismiss(n);
+  else if (b === "Y"){ beep("sel"); notifMenu(n); }
+}
+
 /* ═════════ Header / footer ═════════ */
-const WHERE = {home:"Home", all:"All Games", recent:"Recent", stats:"Stats", album:"Album", troph:"Trophies", search:"Search", cols:"Favorites", pc:"PC Stream", phone:"Phone Games", apps:"Apps", servers:"Servers", settings:"Settings"};
+const WHERE = {home:"Home", notifs:"Notifications", all:"All Games", recent:"Recent", stats:"Stats", album:"Album", troph:"Trophies", search:"Search", cols:"Favorites", pc:"PC Stream", phone:"Phone Games", apps:"Apps", servers:"Servers", settings:"Settings"};
 function drawCrumb(){
   const r = curRail(); if (!r || !P) return;
   const L = levelOf(getXP(P.id)), c = accentOf(P);
@@ -2917,6 +3124,7 @@ function drawFoot(){
   else if (r.kind === "home"){ const it = (S.home || [])[S.hi || 0]; h = [["A", it && it.hk === "game" ? "PLAY" : "OPEN"], ["↔", "BROWSE"], ["↕", "SECTION"]].concat(it && it.hk === "game" ? [["Y", "OPTIONS"]] : []).concat([["B", "BACK"]]); }
   else if (r.kind === "settings") h = [["A", "CHANGE"], ["↔", "ADJUST"], ["L", "TAB", "L"], ["R", "TAB", "R"], ["B", "BACK"]];
   else if (r.kind === "apps") h = [["A", "OPEN"], ["Y", "OPTIONS"], ["✣", "MOVE"], ["B", "BACK"]];
+  else if (r.kind === "notifs") h = NT.access === false ? [["A", "ALLOW ACCESS"], ["B", "BACK"]] : [["A", "OPEN"], ["X", "CLEAR"], ["Y", "MORE"], ["↕", "MOVE"], ["B", "BACK"]];
   else if (r.kind === "servers") h = !getServers()[SV.sel] ? [["A", "ADD SERVER"], ["↕", "MOVE"], ["B", "BACK"]]
     : SV.focus === "det" ? [["↕", "SCROLL"], ["A", "CHECK"], ["X", "SETTINGS"], ["Y", "ACTIONS"], ["B", "LIST"]] : [["A", "CHECK"], ["X", "SETTINGS"], ["Y", "ACTIONS"], ["→", "DETAILS"], ["B", "BACK"]];
   else if (r.kind === "troph") h = [["✣", "BROWSE"], ["B", "BACK"]];
@@ -3035,6 +3243,7 @@ window.hudInput = function(btn){
   }
   if ((btn === "B" || (btn === "LEFT" && !(S.gi[listKey()] || 0))) && r.kind === "cols" && S.col){ beep("back"); S.col = null; showView(); return; }
   if (r.kind === "servers"){ serversInput(btn); return; }
+  if (r.kind === "notifs"){ notifsInput(btn); drawFoot(); return; }
   if (btn === "B" && r.kind !== "troph"){ beep("back"); setZone("rail"); showView(); return; }
   if (r.kind === "home"){ homeInput(btn); return; }
   if (r.kind === "apps"){ appsInput(btn); return; }
@@ -3073,6 +3282,7 @@ function enterMain(){
   if (r.kind === "troph"){ beep("sel"); setZone("main"); drawTroph(); return; }
   if (r.kind === "apps"){ beep("sel"); setZone("main"); drawApps(); return; }
   if (r.kind === "servers"){ beep("sel"); SV.focus = "list"; setZone("main"); drawServers(); drawFoot(); return; }
+  if (r.kind === "notifs"){ if (NT.access === false){ notifsInput("A"); return; } if (!notifCount()){ beep("err"); return; } beep("sel"); setZone("main"); drawNotifs(); drawFoot(); return; }
   if (r.kind === "search" && (!S.q || !currentList().length)){ beep("sel"); startSearch(); return; }
   if (r.kind === "cols" && !S.col){ beep("sel"); setZone("main"); drawCols(); return; }
   if (r.kind === "pc" && !pcGames().length){ beep("sel"); setZone("main"); return; }
@@ -3090,6 +3300,7 @@ function jumpRail(d){
 window.hudEvent = async function(ev, data){
   if (ev === "lock"){ Music.stop(); showWake(); $("sleepFx").classList.remove("on"); }
   if (ev === "pause") Music.stop();
+  if (ev === "notif") scheduleNotifs();
   if (ev === "boxart"){ const p = data || {};
     if (p.total === 0) toast("NO GAMES TO FIND ART FOR — LINK A FOLDER FIRST", true);
     else if (p.done >= p.total && p.offline) toast("CAN'T REACH THE BOX ART SERVER — CHECK WI-FI", true);
@@ -3099,7 +3310,7 @@ window.hudEvent = async function(ev, data){
     await endSession();
     if (!CELE.busy && CELE.q.length) setTimeout(nextCele, 600);
     if (cfg.music) Music.start();
-    pollStatus(); await loadLibrary(); if (P){ buildRail(); if (MENU.open) drawMenu(); else showView(); }
+    pollStatus(); await loadLibrary(); if (P){ buildRail(); if (MENU.open) drawMenu(); else showView(); loadNotifs(true); }
   }
   if (ev === "home" && P && !$("prof").classList.contains("on")){ if (MENU.open) closeMenu(); if (GP.open) closeGrid(); S.col = null; goRail("home", false); }
 };
@@ -3136,12 +3347,15 @@ document.addEventListener("click", e => {
   if (!P) return;
   const st = e.target.closest(".stab"); if (st){ S.stab = +st.dataset.st; S.si = 0; beep("move"); setZone("main"); drawSettings(true); drawFoot(); return; }
   const cr = e.target.closest("#colList .row"); if (cr){ S.cri = +cr.dataset.s; setZone("main"); colsInput("A"); return; }
-  const ri = e.target.closest(".ri"); if (ri && ri.dataset.i != null){ const i = +ri.dataset.i; S.col = null; if (i === S.ri) enterMain(); else { S.ri = i; beep("move"); setZone("rail"); drawRail(); showView(); } return; }
+  const ri = e.target.closest(".ri"); if (ri && ri.dataset.i != null){ const i = +ri.dataset.i; S.col = null; if (i === S.ri) enterMain(); else { S.ri = i; RAIL.v = +ri.dataset.v; beep("move"); setZone("rail"); drawRail(); showView(); } return; }
   const ct = e.target.closest(".cart"); if (ct){ const i = +ct.dataset.h; setZone("main"); if ((S.hi || 0) === i) homeActivate(); else { beep("move"); homeSelect(i, true); } return; }
   const card = e.target.closest(".card"); if (card){ const k = listKey(), i = +card.dataset.g; setZone("main"); if ((S.gi[k] || 0) === i) launchCurrent(); else { beep("move"); selectGame(i, true); } return; }
   const sva = e.target.closest("[data-sva]"); if (sva){ setZone("main"); svAct(sva.dataset.sva); return; }
   const svc = e.target.closest(".svc[data-sv]"); if (svc){ const i = +svc.dataset.sv; setZone("main"); SV.focus = "list";
     if (i >= getServers().length){ SV.sel = i; drawServers(); beep("sel"); addServer(); } else if (i !== SV.sel){ SV.sel = i; beep("move"); drawServers(); drawFoot(); } return; }
+  const ntc = e.target.closest(".ntc[data-nt]"); if (ntc){ const i = +ntc.dataset.nt; setZone("main"); if (i === NT.sel) notifOpen(notifVisible()[i]); else { NT.sel = i; beep("move"); drawNotifs(); drawFoot(); } return; }
+  if (e.target.closest("#vNotifs .panel")){ notifsInput("A"); return; }
+  if (e.target.closest("#ntStat")){ beep("sel"); S.col = null; goRail("notifs", true); return; }
   const at = e.target.closest(".atile"); if (at){ const i = +at.dataset.ap; setZone("main"); if (S.api === i) appsOpen(i); else { S.api = i; beep("move"); drawApps(); } return; }
   const ta = e.target.closest("[data-ta]"); if (ta){ S.tai = +ta.dataset.ta; setZone("main"); drawTroph(); return; }
   const sh = e.target.closest(".shot"); if (sh){ setZone("main"); beep("sel"); openViewer(+sh.dataset.sh); return; }
@@ -3205,6 +3419,7 @@ function endBoot(){ bootT.forEach(clearTimeout); bootT = []; $("boot").classList
   if (P){ buildRail(); showView(); setZone("rail"); }
   pollStatus(); setInterval(pollStatus, 15000);
   startSvPoll();
+  setInterval(() => { if (!document.hidden) loadNotifs(false); }, 60000);
   openProfiles();
   await runBoot();
 

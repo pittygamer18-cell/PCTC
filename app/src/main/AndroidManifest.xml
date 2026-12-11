@@ -75,5 +75,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/nova_guard" />
         </service>
+
+        <!-- Notifications tab: reads notifications only after the user turns on Notification access for PCTC. -->
+        <service
+            android:name=".PctcNotificationService"
+            android:exported="true"
+            android:label="PCTC Notifications"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
