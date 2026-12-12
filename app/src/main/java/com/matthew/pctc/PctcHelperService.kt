@@ -29,23 +29,23 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * PCTC Helper (from NOVA Guard) — the optional "console lockdown helper".
+ * PCTC Helper — the optional "console lockdown helper".
  *  • Closes the pull-down notification panel the moment it opens.
- *  • Shows a small floating NOVA hex button inside games/apps; tap it to return to NOVA.
- *  • Swiping on the fingerprint sensor returns to NOVA (only on phones whose sensor reports swipes).
- *  • Lets NOVA put the screen to sleep or open the power menu.
- *  • Hold SELECT on the controller (anywhere, even in games) to save a screenshot to the NOVA album.
- * Settings live in the same SharedPreferences ("nova") as the launcher.
+ *  • Shows a small floating PCTC button inside games/apps; tap it to return to PCTC.
+ *  • Swiping on the fingerprint sensor returns to PCTC (only on phones whose sensor reports swipes).
+ *  • Lets PCTC put the screen to sleep or open the power menu.
+ *  • Hold SELECT on the controller (anywhere, even in games) to save a screenshot to the PCTC album.
+ * Settings live in the same SharedPreferences ("pctc") as the launcher.
  */
-class NovaGuardService : AccessibilityService() {
+class PctcHelperService : AccessibilityService() {
 
     companion object {
-        @Volatile var instance: NovaGuardService? = null
+        @Volatile var instance: PctcHelperService? = null
         @Volatile var fingerprintAvailable = false
         private const val SYSTEM_UI = "com.android.systemui"
     }
 
-    private val prefs by lazy { getSharedPreferences("nova", Context.MODE_PRIVATE) }
+    private val prefs by lazy { Prefs.get(this) }
     private val main = Handler(Looper.getMainLooper())
     private var wm: WindowManager? = null
     private var bubble: View? = null
@@ -53,7 +53,7 @@ class NovaGuardService : AccessibilityService() {
     private var fpCallback: Any? = null
     private var topBlocker: View? = null
 
-    // React immediately when NOVA's settings flip a switch.
+    // React immediately when PCTC's settings flip a switch.
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             "guard_shade" -> main.post { updateTopBlocker() }
@@ -93,7 +93,7 @@ class NovaGuardService : AccessibilityService() {
             return
         }
         if (pkg == packageName) {
-            // Only react to NOVA's own screen, not to our floating button window.
+            // Only react to PCTC's own screen, not to our floating button window.
             if (cls.contains("MainActivity")) hideBubble()
             return
         }
@@ -203,7 +203,7 @@ class NovaGuardService : AccessibilityService() {
                     val game = prefs.getString("now_playing", "") ?: ""
                     Thread {
                         try {
-                            Screens.save(this@NovaGuardService, bmp, game)
+                            Screens.save(this@PctcHelperService, bmp, game)
                             shotBuzz()
                             toast("📸 Saved to PCTC album")
                         } catch (ex: Exception) { toast("PCTC: couldn't save screenshot") }
@@ -214,7 +214,7 @@ class NovaGuardService : AccessibilityService() {
         } catch (ex: Exception) { toast("PCTC: screenshot failed") }
     }
 
-    // ───────────── actions used by NOVA ─────────────
+    // ───────────── actions used by PCTC ─────────────
 
     fun goHome() = main.post { performGlobalAction(GLOBAL_ACTION_HOME) }
 
@@ -245,7 +245,7 @@ class NovaGuardService : AccessibilityService() {
         }
     }
 
-    // ───────────── floating NOVA button ─────────────
+    // ───────────── floating PCTC button ─────────────
 
     private fun dp(v: Float) = v * resources.displayMetrics.density
 

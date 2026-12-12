@@ -21,6 +21,21 @@
     "thumbs": {
       "*": "Nintendo - Nintendo DS",
       "dsi": "Nintendo - Nintendo DSi"
+    },
+    "builtin": {
+      "core": "melonds",
+      "name": "melonDS",
+      "pad": "nds",
+      "vfs": false,
+      "ext": [
+        "nds",
+        "zip"
+      ],
+      "vars": {
+        "melonds_number_of_screen_layouts": "1",
+        "melonds_touch_mode": "Touch",
+        "melonds_threaded_renderer": "enabled"
+      }
     }
   },
   {
@@ -49,6 +64,23 @@
     ],
     "thumbs": {
       "*": "Nintendo - Nintendo 64"
+    },
+    "builtin": {
+      "core": "mupen64plus_next_gles3",
+      "name": "Mupen64Plus",
+      "pad": "n64",
+      "vfs": false,
+      "smooth": true,
+      "ext": [
+        "z64",
+        "n64",
+        "v64",
+        "zip"
+      ],
+      "vars": {
+        "mupen64plus-43screensize": "320x240",
+        "mupen64plus-FrameDuping": "True"
+      }
     }
   },
   {
@@ -76,6 +108,21 @@
     ],
     "thumbs": {
       "*": "Sony - PlayStation Portable"
+    },
+    "builtin": {
+      "core": "ppsspp",
+      "name": "PPSSPP",
+      "pad": "psp",
+      "vfs": true,
+      "smooth": true,
+      "ext": [
+        "iso",
+        "cso",
+        "pbp"
+      ],
+      "vars": {
+        "ppsspp_frame_duplication": "enabled"
+      }
     }
   },
   {
@@ -93,6 +140,23 @@
     "emulators": [],
     "thumbs": {
       "*": "Sony - PlayStation"
+    },
+    "builtin": {
+      "core": "pcsx_rearmed",
+      "name": "PCSX ReARMed",
+      "pad": "ps1",
+      "vfs": true,
+      "smooth": true,
+      "ext": [
+        "chd",
+        "pbp",
+        "m3u",
+        "cue",
+        "iso"
+      ],
+      "vars": {
+        "pcsx_rearmed_drc": "disabled"
+      }
     }
   },
   {
@@ -128,6 +192,19 @@
       "gba": "Nintendo - Game Boy Advance",
       "gbc": "Nintendo - Game Boy Color",
       "gb": "Nintendo - Game Boy"
+    },
+    "builtin": {
+      "core": "mgba",
+      "name": "mGBA",
+      "pad": "gba",
+      "vfs": false,
+      "ext": [
+        "gb",
+        "gbc",
+        "gba",
+        "zip"
+      ],
+      "vars": {}
     }
   }
 ]

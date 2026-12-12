@@ -24,7 +24,7 @@
     <!-- Needed for "swipe on the fingerprint sensor = Home" (only reads swipe gestures, never fingerprints). -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
 
-    <!-- Speech engine + recognizer (kept from NOVA; PCTC 1.1 doesn't use them yet). -->
+    <!-- Speech engine + recognizer. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -62,9 +62,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Built-in emulator. Runs in its own process, so a game crash never takes the launcher with it,
+             and in its own task so Home goes back to PCTC while the game waits (it saves when it pauses). -->
+        <activity
+            android:name=".EmulatorActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="standard"
+            android:process=":game"
+            android:resizeableActivity="false"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity="${applicationId}.game"
+            android:theme="@style/HudTheme"
+            android:windowSoftInputMode="adjustNothing" />
+
         <!-- PCTC Helper: the optional console lockdown helper (turn on in Android Settings → Accessibility). -->
         <service
-            android:name=".NovaGuardService"
+            android:name=".PctcHelperService"
             android:exported="true"
             android:label="PCTC Helper"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -73,7 +88,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.accessibilityservice"
-                android:resource="@xml/nova_guard" />
+                android:resource="@xml/pctc_helper" />
         </service>
 
         <!-- Notifications tab: reads notifications only after the user turns on Notification access for PCTC. -->

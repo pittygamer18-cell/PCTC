@@ -45,7 +45,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 /**
- * PCTC (Phone Convert To Console) — a custom home-screen launcher, built from NOVA HUD.
+ * PCTC (Phone Convert To Console) — a custom home-screen launcher.
  * The whole look lives in assets/index.html (a WebView). This class is the "engine":
  * it forwards controller buttons to the HUD, scans ROM folders and launches emulators.
  */
@@ -54,7 +54,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private val main = Handler(Looper.getMainLooper())
     private val pool = Executors.newFixedThreadPool(6)  // room for box art, server polls and save backups at once
-    private val prefs by lazy { getSharedPreferences("nova", Context.MODE_PRIVATE) }
+    private val prefs by lazy { Prefs.get(this) }
     private val systems: JSONArray by lazy { JSONArray(assets.open("systems.json").bufferedReader().use { it.readText() }) }
 
     /** True while we've sent the user into a game/app/settings screen (so a screen-off there doesn't reset to pilot select). */
@@ -84,6 +84,7 @@ class MainActivity : Activity() {
         startActivity(intent)
     }
 
+    private val labelCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
     private var pendingPickId = -1
     private var pendingPickSystem = ""
     private val coverCache = object : LinkedHashMap<String, String>(64, 0.75f, true) {
@@ -141,18 +142,18 @@ class MainActivity : Activity() {
         if (n.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL) {
             try {
                 n.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-                prefs.edit().putBoolean("dnd_set_by_nova", true).apply()
+                prefs.edit().putBoolean("dnd_set_by_pctc", true).apply()
             } catch (ignored: Exception) { }
         }
     }
 
     private fun restoreDnd() {
-        if (!prefs.getBoolean("dnd_set_by_nova", false)) return
+        if (!prefs.getBoolean("dnd_set_by_pctc", false)) return
         val n = nm() ?: return
         try {
             if (n.isNotificationPolicyAccessGranted) n.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
         } catch (ignored: Exception) { }
-        prefs.edit().putBoolean("dnd_set_by_nova", false).apply()
+        prefs.edit().putBoolean("dnd_set_by_pctc", false).apply()
     }
 
     private val notifPing = Runnable { js("window.hudEvent && window.hudEvent('notif')") }
@@ -499,11 +500,24 @@ class MainActivity : Activity() {
         return null
     }
 
-    private fun launchGame(sysId: String, romUri: String): JSONObject {
+    private fun launchGame(sysId: String, romUri: String, hud: JSONObject = JSONObject()): JSONObject {
         val sys = system(sysId) ?: return JSONObject().put("ok", false).put("msg", "Unknown system")
         val uri = Uri.parse(romUri)
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
         val emus = sys.optJSONArray("emulators") ?: JSONArray()
+
+        // PCTC's own emulator first (unless this console is set to an emulator app in Settings › Emulators).
+        val ext = BuiltIn.extOf(BuiltIn.fileName(this, uri))
+        val wantBuiltIn = BuiltIn.player(this, sysId) == "builtin" && BuiltIn.available(this, sys)
+        if (wantBuiltIn && BuiltIn.supports(sys, ext)) {
+            return try {
+                BuiltIn.killGameProcess(this)
+                startExternal(BuiltIn.intent(this, sysId, uri, hud.optString("name", ""), ext, hud))
+                JSONObject().put("ok", true).put("emu", "Built-in " + (BuiltIn.displayName(sys) ?: ""))
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("msg", "THE BUILT-IN EMULATOR DIDN'T START")
+            }
+        }
 
         for (i in 0 until emus.length()) {
             val e = emus.getJSONObject(i)
@@ -543,6 +557,10 @@ class MainActivity : Activity() {
             } catch (ignored: ActivityNotFoundException) {
             } catch (ignored: SecurityException) { }
         }
+
+        // The built-in emulator can't open this kind of file (e.g. .7z) and no emulator app is installed.
+        if (wantBuiltIn) return JSONObject().put("ok", false)
+            .put("msg", "THE BUILT-IN ${sys.getString("short")} EMULATOR CAN'T OPEN .${ext.uppercase()} FILES — UNZIP IT OR INSTALL AN EMULATOR APP")
 
         // No configured emulator worked: let Android ask which app should open the file.
         return try {
@@ -659,7 +677,7 @@ class MainActivity : Activity() {
         if (!ttsReady) return
         t.setSpeechRate(rate)
         t.setPitch(pitch)
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nova")
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pctc")
     }
 
     /** Opens Android's "speak now" box and hands back what you said. */
@@ -706,13 +724,20 @@ class MainActivity : Activity() {
             for (i in 0 until systems.length()) {
                 val s = systems.getJSONObject(i)
                 val emu = activeEmulator(s)
+                // Built-in emulator: bundled core, used unless the player picked an emulator app for this console.
+                val builtinName = if (BuiltIn.available(this, s)) BuiltIn.displayName(s) else null
+                val player = BuiltIn.player(this, s.getString("id"))
+                val shown = if (builtinName != null && player == "builtin") "Built-in $builtinName" else emu?.getString("name")
                 out.put(JSONObject()
                     .put("id", s.getString("id"))
                     .put("name", s.getString("name"))
                     .put("short", s.getString("short"))
                     .put("color", s.optString("color", "#00e5ff"))
                     .put("folderSet", prefs.contains("folder_${s.getString("id")}"))
-                    .put("emulator", emu?.getString("name") ?: JSONObject.NULL)
+                    .put("emulator", shown ?: JSONObject.NULL)
+                    .put("builtin", builtinName ?: JSONObject.NULL)
+                    .put("player", player)
+                    .put("external", emu?.getString("name") ?: JSONObject.NULL)
                     .put("emulatorPkg", emu?.getString("pkg")
                         ?: s.optJSONArray("emulators")?.optJSONObject(0)?.optString("pkg") ?: JSONObject.NULL))
             }
@@ -725,11 +750,26 @@ class MainActivity : Activity() {
         }
         "launch" -> {
             prefs.edit().putString("now_playing", a.optString("name", "")).apply()
-            val r = launchGame(a.getString("system"), a.getString("uri"))
+            val r = launchGame(a.getString("system"), a.getString("uri"), a)
             if (r.optBoolean("ok")) enableGameDnd()
             r.toString()
         }
         "cover" -> JSONObject.quote(loadCover(a.getString("uri")) ?: "")
+        // ── built-in emulator settings (Settings › Emulators) ──
+        "emuCfg" -> {
+            val o = BuiltIn.settings(this)
+            o.put("saveDir", "Android/data/$packageName/files")
+            o.toString()
+        }
+        "setEmuCfg" -> {
+            val key = a.getString("key")
+            if (key in BuiltIn.DEFAULTS) BuiltIn.set(this, key, a.getString("value"))
+            "{\"ok\":true}"
+        }
+        "setPlayer" -> {
+            BuiltIn.set(this, "player_" + a.getString("system"), if (a.optString("player") == "external") "external" else "builtin")
+            "{\"ok\":true}"
+        }
         "apps" -> {
             val q = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val emuPkgs = HashSet<String>()
@@ -738,18 +778,29 @@ class MainActivity : Activity() {
                 for (j in 0 until emus.length()) emuPkgs.add(emus.getJSONObject(j).getString("pkg"))
             }
             val out = JSONArray()
+            // Reading app names is the slow part on older phones, so names are remembered until the app changes.
+            fun label(ri: android.content.pm.ResolveInfo): String {
+                val ai = ri.activityInfo.applicationInfo
+                val key = (ai.sourceDir ?: "") + ":" + java.io.File(ai.sourceDir ?: "").lastModified()
+                val hit = labelCache[ai.packageName]
+                if (hit != null && hit.first == key) return hit.second
+                val l = ri.loadLabel(packageManager).toString()
+                labelCache[ai.packageName] = key to l
+                return l
+            }
             packageManager.queryIntentActivities(q, 0)
                 .filter { it.activityInfo.packageName != packageName }
                 .distinctBy { it.activityInfo.packageName }
-                .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-                .forEach { ri ->
+                .map { it to label(it) }
+                .sortedBy { it.second.lowercase() }
+                .forEach { (ri, name) ->
                     val ai = ri.activityInfo.applicationInfo
                     @Suppress("DEPRECATION")
                     val game = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ai.category == ApplicationInfo.CATEGORY_GAME) ||
                         (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0
                     val system = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 && (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
                     out.put(JSONObject()
-                        .put("label", ri.loadLabel(packageManager).toString())
+                        .put("label", name)
                         .put("pkg", ai.packageName)
                         .put("game", game)
                         .put("system", system)
@@ -786,7 +837,7 @@ class MainActivity : Activity() {
             .put("shade", prefs.getBoolean("guard_shade", true))
             .put("bubble", prefs.getBoolean("guard_bubble", true))
             .put("fp", prefs.getBoolean("guard_fp", true))
-            .put("fpAvailable", NovaGuardService.fingerprintAvailable)
+            .put("fpAvailable", PctcHelperService.fingerprintAvailable)
             .put("shot", prefs.getBoolean("guard_shot", true))
             .toString()
         "setGuard" -> {
@@ -799,7 +850,7 @@ class MainActivity : Activity() {
         }
         "quick" -> {
             val what = a.getString("what")
-            val guard = NovaGuardService.instance
+            val guard = PctcHelperService.instance
             when (what) {
                 "sleep" -> JSONObject().put("ok", guard?.sleepScreen() ?: false).toString()
                 "power" -> JSONObject().put("ok", guard?.powerMenu() ?: false).toString()
@@ -892,8 +943,8 @@ class MainActivity : Activity() {
             .toString()
         "shotDelete" -> JSONObject().put("ok", Screens.delete(this, a.getString("id"))).toString()
         // ── home server + transfers ──
-        "http" -> NovaNet.http(a).toString()
-        "discover" -> NovaNet.discover(a.optInt("timeout", 2500)).toString()
+        "http" -> PctcNet.http(a).toString()
+        "discover" -> PctcNet.discover(a.optInt("timeout", 2500)).toString()
         // ── notifications tab ──
         "notifAccess" -> JSONObject().put("granted", PctcNotificationService.accessGranted(this))
             .put("connected", PctcNotificationService.instance != null).toString()
@@ -913,18 +964,18 @@ class MainActivity : Activity() {
         "notifOpen" -> JSONObject().put("ok", PctcNotificationService.open(this, a.optString("key"))).toString()
         "notifDismiss" -> JSONObject().put("ok", PctcNotificationService.dismiss(a.optString("key"))).toString()
         "notifClear" -> JSONObject().put("ok", PctcNotificationService.clearAll()).toString()
-        "tcpPing" -> NovaNet.tcpPing(a).toString()
-        "mcStatus" -> NovaNet.mcStatus(a).toString()
-        "wol" -> NovaNet.wake(a).toString()
-        "listTree" -> NovaNet.listTree(this, a.getString("key")).toString()
-        "upload" -> NovaNet.upload(this, a).toString()
+        "tcpPing" -> PctcNet.tcpPing(a).toString()
+        "mcStatus" -> PctcNet.mcStatus(a).toString()
+        "wol" -> PctcNet.wake(a).toString()
+        "listTree" -> PctcNet.listTree(this, a.getString("key")).toString()
+        "upload" -> PctcNet.upload(this, a).toString()
         "download" -> {
-            Thread { NovaNet.download(this, a) { p -> js("window.hudEvent && window.hudEvent('xfer', $p)") } }.start()
+            Thread { PctcNet.download(this, a) { p -> js("window.hudEvent && window.hudEvent('xfer', $p)") } }.start()
             "{\"ok\":true}"
         }
         "folderInfo" -> {
             val key = a.getString("key")
-            JSONObject().put("linked", prefs.contains("folder_$key")).put("writable", NovaNet.writable(this, key)).toString()
+            JSONObject().put("linked", prefs.contains("folder_$key")).put("writable", PctcNet.writable(this, key)).toString()
         }
         "unlinkFolder" -> {
             val key = a.getString("key")
@@ -1013,8 +1064,8 @@ class MainActivity : Activity() {
 
     private fun guardEnabled(): Boolean {
         val list = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val full = "$packageName/${NovaGuardService::class.java.name}"
-        val short = "$packageName/.NovaGuardService"
+        val full = "$packageName/${PctcHelperService::class.java.name}"
+        val short = "$packageName/.PctcHelperService"
         return list.split(':').any { it.equals(full, true) || it.equals(short, true) }
     }
 

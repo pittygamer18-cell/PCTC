@@ -622,7 +622,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
 
     def device(self):
-        return token_ok(self.headers.get("X-PCTC-Token") or self.headers.get("X-Nova-Token"))
+        return token_ok(self.headers.get("X-PCTC-Token"))
 
     def do_GET(self):
         try:

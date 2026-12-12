@@ -26,13 +26,13 @@ import java.net.URL
 import java.nio.ByteBuffer
 
 /**
- * NOVA's network + file helpers for the home server:
+ * PCTC's network + file helpers for the home server:
  *  • plain HTTP requests (the HUD speaks the server's JSON API through this)
  *  • finding the server on the Wi-Fi (UDP broadcast)
  *  • moving files between the server and linked folders (ROM downloads, save backups/restores)
  * Linked folders are the ones picked with the folder picker, stored as "folder_<key>".
  */
-object NovaNet {
+object PctcNet {
 
     private fun applyHeaders(c: HttpURLConnection, a: JSONObject) {
         val h = a.optJSONObject("headers") ?: return
@@ -104,7 +104,7 @@ object NovaNet {
         return out
     }
 
-    /** Shouts on the Wi-Fi for [timeoutMs] and returns every PCTC Server (UDP 8791) or NOVA server (UDP 8788) that answers. */
+    /** Shouts on the Wi-Fi for [timeoutMs] and returns every PCTC Server (UDP 8791) that answers. */
     fun discover(timeoutMs: Int): JSONArray {
         val found = JSONArray()
         val seen = HashSet<String>()
@@ -114,7 +114,7 @@ object NovaNet {
             sock = s
             s.broadcast = true
             s.soTimeout = 300
-            val asks = listOf("NOVA_DISCOVER".toByteArray() to 8788, "PCTC_DISCOVER".toByteArray() to 8791)
+            val asks = listOf("PCTC_DISCOVER".toByteArray() to 8791)
             val targets = broadcastAddresses()
             val end = System.currentTimeMillis() + timeoutMs
             var nextSend = 0L
@@ -134,7 +134,7 @@ object NovaNet {
                     val host = p.address?.hostAddress ?: continue
                     val j = JSONObject(String(p.data, 0, p.length, Charsets.UTF_8))
                     val app = j.optString("app")
-                    if (app != "nova-server" && app != "pctc-server") continue
+                    if (app != "pctc-server") continue
                     if (!seen.add(host + ":" + j.optInt("port"))) continue
                     found.put(j.put("host", host))
                 } catch (ignored: SocketTimeoutException) {
@@ -309,9 +309,9 @@ object NovaNet {
     private class Doc(val id: String, val name: String, val mime: String, val size: Long, val mtime: Long)
 
     fun treeFor(ctx: Context, key: String): Uri? =
-        ctx.getSharedPreferences("nova", Context.MODE_PRIVATE).getString("folder_$key", null)?.let { Uri.parse(it) }
+        Prefs.get(ctx).getString("folder_$key", null)?.let { Uri.parse(it) }
 
-    /** True if NOVA may write into this linked folder (needed for downloads and restores). */
+    /** True if PCTC may write into this linked folder (needed for downloads and restores). */
     fun writable(ctx: Context, key: String): Boolean {
         val tree = treeFor(ctx, key) ?: return false
         return ctx.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isWritePermission }

@@ -725,9 +725,9 @@ nav.loop .ri{transition:background .18s ease,opacity .18s ease}
 <script>
 "use strict";
 {
-const PCTC_VERSION = "1.2";
+const PCTC_VERSION = "1.3.0";
 /* ═════════ Native bridge ═════════
- * Same HUD bridge as NOVA: HUD.call(id, method, json) → window.__hudResolve(id, value).
+ * HUD bridge: HUD.call(id, method, json) → window.__hudResolve(id, value).
  * Methods used: systems · games{system,refresh} · apps · battery · controller · net* · guard · setGuard{key,on} · openAccessibility
  *   dnd · setDnd{on} · dndAccess · launch{system,uri,name} · openApp{pkg,name,game} · getEmulator{pkg} · pickFolder{system}
  *   boxart{system,name,ext} · boxartAll · artCandidates · artPick · artClear · artRetry · cover{uri} · appIcon{pkg}
@@ -739,7 +739,7 @@ const PCTC_VERSION = "1.2";
 const IS_NATIVE = typeof window.HUD !== "undefined";
 let _seq = 0; const _pending = {};
 window.__hudResolve = (id, v) => { const f = _pending[id]; delete _pending[id]; f && f(v); };
-const SLOW = {pickFolder:1, askPhotos:1, dndAccess:1, games:1, artCandidates:1, artPick:1, boxartAll:1, photos:1};
+const SLOW = {pickFolder:1, askPhotos:1, dndAccess:1, games:1, artCandidates:1, artPick:1, boxartAll:1, photos:1, apps:1, systems:1};
 function native(method, args){
   if (!IS_NATIVE) return Promise.resolve(Mock[method] ? Mock[method](args || {}) : null);
   return new Promise(res => {
@@ -753,6 +753,7 @@ function native(method, args){
 
 /* ═════════ Preview stand-ins (only used in a normal browser, never on the phone) ═════════ */
 const MockDnd = {granted:false, on:false};
+const MockEmu = {touch:"auto", filter:"auto", resume:"on", rumble:"on", dsLayout:"auto"};
 const MockGuard = {enabled:false, shade:true, bubble:true, shot:true, fp:true, fpAvailable:false};
 const MockShots = (() => { const mk = (h, t) => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; const x = c.getContext("2d");
     const g = x.createLinearGradient(0, 0, 320, 180); g.addColorStop(0, `hsl(${h},70%,35%)`); g.addColorStop(1, `hsl(${h + 60},70%,12%)`); x.fillStyle = g; x.fillRect(0, 0, 320, 180);
@@ -765,11 +766,11 @@ const DEMO_GAMES = {
 };
 const Mock = {
   systems: () => [
-    {id:"nds", name:"Nintendo DS", short:"NDS", color:"#3df2ff", folderSet:true, emulator:"melonDS", emulatorPkg:"me.magnum.melonds"},
-    {id:"n64", name:"Nintendo 64", short:"N64", color:"#39ff88", folderSet:true, emulator:"M64Plus FZ", emulatorPkg:"org.mupen64plusae.v3.fzurita"},
-    {id:"gb", name:"Game Boy / Advance", short:"GBA", color:"#ffb84d", folderSet:true, emulator:"RetroArch", emulatorPkg:"com.retroarch"},
-    {id:"psp", name:"PlayStation Portable", short:"PSP", color:"#c86bff", folderSet:false, emulator:null, emulatorPkg:"org.ppsspp.ppsspp"},
-    {id:"ps1", name:"PlayStation", short:"PS1", color:"#ff4f9a", folderSet:false, emulator:null, emulatorPkg:null}],
+    {id:"nds", name:"Nintendo DS", short:"NDS", color:"#3df2ff", folderSet:true, emulator:"Built-in melonDS", builtin:"melonDS", player:"builtin", external:"melonDS", emulatorPkg:"me.magnum.melonds"},
+    {id:"n64", name:"Nintendo 64", short:"N64", color:"#39ff88", folderSet:true, emulator:"Built-in Mupen64Plus", builtin:"Mupen64Plus", player:"builtin", external:"M64Plus FZ", emulatorPkg:"org.mupen64plusae.v3.fzurita"},
+    {id:"gb", name:"Game Boy / Advance", short:"GBA", color:"#ffb84d", folderSet:true, emulator:"Built-in mGBA", builtin:"mGBA", player:"builtin", external:"RetroArch", emulatorPkg:"com.retroarch"},
+    {id:"psp", name:"PlayStation Portable", short:"PSP", color:"#c86bff", folderSet:false, emulator:"Built-in PPSSPP", builtin:"PPSSPP", player:"builtin", external:null, emulatorPkg:"org.ppsspp.ppsspp"},
+    {id:"ps1", name:"PlayStation", short:"PS1", color:"#ff4f9a", folderSet:false, emulator:"Built-in PCSX ReARMed", builtin:"PCSX ReARMed", player:"builtin", external:null, emulatorPkg:null}],
   games: ({system}) => (DEMO_GAMES[system] || []).map((n, i) => ({name:n, uri:"demo://" + system + "/" + i, size:(system === "nds" ? 33554432 : 16777216) * (1 + (i % 4))})),
   apps: () => [["Minecraft",1],["Roblox",1],["Fortnite",1],["Call of Duty Mobile",1],["Geometry Dash",1],["Subway Surfers",1],
     ["Chrome",0,1],["Files",0,1],["Camera",0,1],["Clock",0,1],["Gallery",0,1],["Messages",0,1],["Phone",0,1],["Contacts",0,1],["Calendar",0,1],
@@ -789,6 +790,7 @@ const Mock = {
   boxart: () => "", boxartAll: () => { setTimeout(() => window.hudEvent("boxart", {done:25, total:25, found:23}), 900); return {ok:true}; },
   artCandidates: ({query}) => query ? [query + " (USA)", query + " (Europe)", query + " (Japan)"] : [], artPick: () => "", artClear: () => ({ok:true}), artRetry: () => ({cleared:2}),
   away: () => ({pausedMs:0}), keepAwake: () => ({ok:true}),
+  emuCfg: () => Object.assign({saveDir:"Android/data/com.matthew.pctc/files"}, MockEmu), setEmuCfg: ({key, value}) => { MockEmu[key] = value; return {ok:true}; }, setPlayer: () => ({ok:true}),
   launch: () => ({ok:true}), openApp: () => ({ok:true}), pickFolder: () => ({ok:false}), cover: () => "", appIcon: () => "",
   quick: () => ({ok:true}), openSettings: () => ({ok:true}), homeSettings: () => ({ok:true}), getEmulator: () => ({ok:true}), appDetails: () => ({ok:true}),
   deviceName: () => "Phone", openUrl: () => ({ok:true}), wol: () => ({ok:true}),
@@ -1332,7 +1334,7 @@ const saveCols = c => store.set(pKey("cols"), c);
 const favOf = g => !!P && getCols()[0].items.includes(uid(g));
 const phoneGames = () => (S.apps || []).filter(isGameApp).map(a => ({kind:"app", pkg:a.pkg, name:a.label, sysObj:PHONE})).filter(allowedG);
 const romGames = sys => (S.games[sys.id] || []).map(g => Object.assign({kind:"rom", system:sys.id, sysObj:sys}, g)).filter(allowedG);
-const visibleSystems = () => S.systems.filter(s => (s.folderSet || s.emulator) && (!isKid() || romGames(s).length));
+const visibleSystems = () => S.systems.filter(s => (s.folderSet || (s.emulator && !s.builtin)) && (!isKid() || romGames(s).length));
 const deckApps = () => (S.apps || []).filter(a => !a.emu && !a.self && !isGameApp(a) && !STREAM_APPS[a.pkg] && !hiddenApps.includes(a.pkg))
   .sort((a, b) => a.label.toLowerCase() < b.label.toLowerCase() ? -1 : 1);
 function everything(){
@@ -1362,12 +1364,31 @@ function recentGames(){
   return store.get(pKey("recent"), []).map(x => Object.assign({}, x, {sysObj:x.kind === "pcgame" || STREAM_APPS[x.pkg] ? PCSYS : x.kind === "app" ? PHONE : S.systems.find(s => s.id === x.system)}))
     .filter(x => x.sysObj && (x.kind === "rom" || (S.apps || []).some(a => a.pkg === x.pkg))).filter(allowedG);
 }
-async function loadLibrary(refresh){
-  S.systems = await native("systems") || [];
-  S.apps = await native("apps") || [];
-  S.guard = await native("guard") || {};
-  S.dnd = await native("dnd") || {};
-  for (const s of S.systems) if (s.folderSet && (refresh || !S.games[s.id])) S.games[s.id] = await native("games", {system:s.id, refresh:!!refresh}) || [];
+let libLoading = null;
+function loadLibrary(refresh){
+  if (libLoading) return libLoading;           // a second call (e.g. waking up during start) waits for the first one
+  libLoading = (async () => {
+    const sys = await native("systems"); if (Array.isArray(sys) && sys.length) S.systems = sys;
+    S.emuCfg = await native("emuCfg") || S.emuCfg || {};
+    // the app list can come back empty or late on a busy phone: keep the last good one instead of showing nothing
+    const apps = await native("apps");
+    if (Array.isArray(apps) && (apps.length || !S.apps)) S.apps = apps;
+    if (!S.apps || !S.apps.length) retryApps();
+    S.guard = await native("guard") || S.guard || {};
+    S.dnd = await native("dnd") || S.dnd || {};
+    for (const s of S.systems) if (s.folderSet && (refresh || !S.games[s.id])){ const g = await native("games", {system:s.id, refresh:!!refresh}); if (Array.isArray(g)) S.games[s.id] = g; else if (!S.games[s.id]) S.games[s.id] = []; }
+  })().finally(() => { libLoading = null; });
+  return libLoading;
+}
+let appsRetryT = null, appsRetries = 0;
+function retryApps(){
+  if (appsRetryT || appsRetries >= 6) return;
+  appsRetryT = setTimeout(async () => {
+    appsRetryT = null; appsRetries++;
+    const apps = await native("apps");
+    if (Array.isArray(apps) && apps.length){ S.apps = apps; appsRetries = 0; if (P){ buildRail(); if (!MENU.open && !KB.open) showView(); } }
+    else retryApps();
+  }, 2500);
 }
 
 /* ═════════ Play time + stats ═════════ */
@@ -1732,7 +1753,8 @@ async function launchGame(g){
   store.set(pKey("recent"), rec.slice(0, 30));
   if (cfg.launchFx){ $("lTop").textContent = g.cont ? "RESUMING" : g.sysObj === UTIL ? "OPENING" : "LOADING"; $("lName").textContent = cleanName(g.name); $("launch").classList.add("on");
     await wait(cfg.low ? 60 : 600); }
-  const res = (g.kind === "app" || g.kind === "pcgame") ? await native("openApp", {pkg:g.pkg, name:g.name, game:g.sysObj !== UTIL}) : await native("launch", {system:g.system, uri:g.uri, name:g.name});
+  const res = (g.kind === "app" || g.kind === "pcgame") ? await native("openApp", {pkg:g.pkg, name:g.name, game:g.sysObj !== UTIL}) : await native("launch", {system:g.system, uri:g.uri, name:g.name,
+    accent:THEME.hud, accent2:THEME.hud2, prompts:(P && P.prompts) || "xbox", swapAB:!!(P && P.swapAB)});
   setTimeout(() => { $("launch").classList.remove("on"); S.busy = false; S.hi = 0; S.gi.recent = 0; drawRail(); showView(); }, IS_NATIVE ? 900 : 700);
   if (!IS_NATIVE) toast("PREVIEW · ON THE PHONE THIS OPENS " + (g.kind === "pcgame" ? STREAM_APPS[g.via] || "THE STREAMING APP" : g.kind === "app" ? g.name : g.sysObj.emulator).toUpperCase());
   else if (g.kind === "pcgame" && res && res.ok) setTimeout(() => toast("PICK " + g.name.toUpperCase() + " IN " + (STREAM_APPS[g.via] || "THE APP").toUpperCase()), 300);
@@ -1767,10 +1789,11 @@ function atileHTML(x, i){
 let appObs = null;
 function drawApps(){
   const v = $("vApps"), L = appsList(); S.alist = L.all;
+  if (!S.apps || !S.apps.length) retryApps();
   S.api = Math.max(0, Math.min(S.api || 0, L.all.length - 1));
   const keep = v.scrollTop;
   v.innerHTML = `<div class="sec">PHONE CONTROLS</div><div class="agrid" id="agQ">${L.quick.map((q, i) => atileHTML(q, i)).join("")}</div>
-    <div class="sec">YOUR APPS · ${L.apps.length}</div><div class="agrid" id="agA">${L.apps.map((x, j) => atileHTML(x, L.quick.length + j)).join("")}</div>
+    <div class="sec">YOUR APPS · ${L.apps.length}</div>${L.apps.length || (S.apps && S.apps.length) ? "" : `<div class="note">LOADING YOUR APPS…</div>`}<div class="agrid" id="agA">${L.apps.map((x, j) => atileHTML(x, L.quick.length + j)).join("")}</div>
     <div class="note">PCTC never deletes your apps or files. Press ${esc(bgl("Y"))} on an app to hide it from this tab or open its Android info page.</div>`;
   v.scrollTop = keep;
   if (appObs) appObs.disconnect();
@@ -2188,12 +2211,33 @@ function settingsRows(){
       act:() => { setPreset(P, t.id); applyTheme(P); afterTheme("reset"); toast(PRESETS[t.id].name + " RESTORED"); }});
   }
   if (tab === "emu"){
+    const E = S.emuCfg || (S.emuCfg = {});
+    const setE = (key, val) => { E[key] = val; native("setEmuCfg", {key, value:val}); };
+    const pick = (k, n, d, key, list) => rows.push({k, n, d, choice:{list:list.map(x => x[1]), i:Math.max(0, list.findIndex(x => x[0] === (E[key] || list[0][0]))),
+      set:j => { setE(key, list[j][0]); drawSettings(); }}});
     for (const s of S.systems){
       rows.push({k:s.short, n:`${s.name} games folder`, v:s.folderSet ? "LINKED" : "NOT LINKED", cls:s.folderSet ? "ok" : "bad",
         d:"Pick the folder that holds your " + s.short + " games. PCTC only reads it — nothing is moved or deleted.", act:() => linkFolder(s)});
-      rows.push({k:s.short, n:`${s.short} emulator`, v:s.emulator ? s.emulator.toUpperCase() : (s.emulatorPkg ? "GET FROM PLAY STORE" : "NOT SET"), cls:s.emulator ? "ok" : "bad",
-        d:s.emulator ? s.emulator + " runs your " + s.short + " games." : "Install an emulator and PCTC finds it automatically.",
-        act:() => s.emulatorPkg && !s.emulator ? native("getEmulator", {pkg:s.emulatorPkg}) : toast(s.emulator ? s.emulator.toUpperCase() + " IS READY" : "NO EMULATOR LISTED FOR " + s.short)});
+      if (s.builtin) rows.push({k:s.short, n:`${s.short} plays with`, cls:"ok",
+        d:"BUILT-IN runs " + s.short + " games inside PCTC with " + s.builtin + " — nothing to install, works offline. EMULATOR APP hands them to an app you installed instead.",
+        choice:{list:["BUILT-IN · " + s.builtin.toUpperCase(), "EMULATOR APP" + (s.external ? " · " + s.external.toUpperCase() : "")], i:s.player === "external" ? 1 : 0,
+          set:j => { s.player = j ? "external" : "builtin"; s.emulator = j ? s.external : "Built-in " + s.builtin; native("setPlayer", {system:s.id, player:s.player}); drawSettings(); drawRail(); }}});
+      if (!s.builtin || s.player === "external") rows.push({k:s.short, n:`${s.short} emulator app`, v:s.external ? s.external.toUpperCase() : (s.emulatorPkg ? "GET FROM PLAY STORE" : "NOT SET"), cls:s.external ? "ok" : "bad",
+        d:s.external ? s.external + " runs your " + s.short + " games." : "Install an emulator and PCTC finds it automatically.",
+        act:() => s.emulatorPkg && !s.external ? native("getEmulator", {pkg:s.emulatorPkg}) : toast(s.external ? s.external.toUpperCase() + " IS READY" : "NO EMULATOR LISTED FOR " + s.short)});
+    }
+    if (S.systems.some(s => s.builtin)){
+      pick("TOUCH", "On-screen controls", "AUTO hides them while a controller is connected. In a game, tap ❚❚ at the top or press SELECT + START for the menu.", "touch",
+        [["auto", "AUTO"], ["on", "ALWAYS"], ["off", "OFF"]]);
+      pick("SCREEN", "Screen filter", "AUTO keeps 2D games pixel-sharp and smooths 3D ones. CRT adds scanlines, LCD a handheld grid.", "filter",
+        [["auto", "AUTO"], ["sharp", "SHARP"], ["smooth", "SMOOTH"], ["crt", "CRT"], ["lcd", "LCD"]]);
+      pick("DS", "DS screens", "STACKED leaves room for the on-screen controls; SIDE BY SIDE makes both screens bigger with a controller.", "dsLayout",
+        [["auto", "AUTO"], ["stacked", "STACKED"], ["side", "SIDE BY SIDE"]]);
+      tog("RESUME", "Resume where you left off", "Leaving a game saves a resume point; the next launch picks up right there. Restart game is in the in-game menu.",
+        () => (E.resume || "on") !== "off", v => { setE("resume", v ? "on" : "off"); });
+      tog("RUMBLE", "Game rumble", "Lets games buzz your controller (or the phone with touch controls).", () => (E.rumble || "on") !== "off", v => { setE("rumble", v ? "on" : "off"); });
+      rows.push({k:"SAVES", n:"Saves & BIOS files", v:"", d:"In-game saves, save states (3 slots per game) and optional BIOS files live in " + (E.saveDir || "Android/data/…/files") + " — copy them over USB to back up.",
+        act:() => toast("SAVES · " + (E.saveDir || "ANDROID/DATA").toUpperCase())});
     }
     rows.push({k:"SCAN", n:"Rescan all game folders", v:"", d:"Looks for games you've added or removed.", act:rescanAll});
   }
@@ -2661,7 +2705,7 @@ async function svHttp(s, method, path, body, timeout, hostOverride){
   for (const h of hosts){
     const hp = /:\d+$/.test(h) ? h : h + ":" + (s.port || 8790), t0 = Date.now();
     const r = await native("http", {method, url:"http://" + hp + path, timeout:timeout || 4000, body:body == null ? null : JSON.stringify(body),
-      headers:Object.assign({"Content-Type":"application/json"}, s.token && !hostOverride ? {"X-PCTC-Token":s.token, "X-Nova-Token":s.token} : {})});
+      headers:Object.assign({"Content-Type":"application/json"}, s.token && !hostOverride ? {"X-PCTC-Token":s.token} : {})});
     if (r && r.status){
       if (!hostOverride && s.good !== h){ s.good = h; svUpdate(s); }
       let j = null; try { j = JSON.parse(r.body || "null"); } catch (e) {}
@@ -2670,7 +2714,7 @@ async function svHttp(s, method, path, body, timeout, hostOverride){
   }
   return {status:0, data:null, ms:null};
 }
-/** PCTC Server and NOVA Server report a little differently; this gives the UI one shape. */
+/** Older PCTC Server builds report a little differently; this gives the UI one shape. */
 function normStatus(d){
   const cpu = typeof d.cpu === "number" ? {percent:d.cpu} : (d.cpu || {});
   const mc = (d.minecraft || []).map(m => ({name:m.name, ok:!!m.online, detail:m.online ? (m.players || 0) + "/" + (m.max || "?") + " PLAYERS" : "OFFLINE"}));
@@ -2898,11 +2942,11 @@ async function findPcServers(){
   const found = (await native("discover", {timeout:2500}) || []).filter(x => !getServers().some(s => s.type === "pctc" && s.host === x.host && s.port === (x.port || 8790)));
   openMenu("ADD A PC", found.length ? "Pick your PC. Its 6-digit pairing code is in the PCTC Server window on that PC." :
     "No PC answered. Is PCTC Server running on it, and is this phone on the same Wi-Fi? You can also type its address.", () =>
-    found.map(x => ({k:x.app === "nova-server" ? "NOVA" : "PC", n:x.name || x.host, v:x.host + ":" + (x.port || 8790) + (x.app === "nova-server" ? " · NOVA SERVER" : ""), cls:"ok", act:() => pairServer(x.host, x.port || 8790, x.name)}))
+    found.map(x => ({k:"PC", n:x.name || x.host, v:x.host + ":" + (x.port || 8790), cls:"ok", act:() => pairServer(x.host, x.port || 8790, x.name)}))
       .concat([{k:"IP", n:"Type the PC's address…", v:"", act:() => openKeyboard("PC ADDRESS", "", async a => {
           const hp = parseHostPort(a, 8790); if (!hp || !hp.host) return;
           const r = await svHttp({port:hp.port}, "GET", "/api/hello", null, 3500, hp.host + ":" + hp.port);
-          if (r.status === 200 && r.data && /^(pctc|nova)-server$/.test(r.data.app || "")) pairServer(hp.host, hp.port, r.data.name);
+          if (r.status === 200 && r.data && r.data.app === "pctc-server") pairServer(hp.host, hp.port, r.data.name);
           else toast("NO PCTC SERVER AT " + a.toUpperCase(), true); }, {url:true, note:"The IP shown in the PCTC Server window, like 192.168.1.20"})},
         {k:"↻", n:"Search again", v:"", act:() => { closeMenu(); findPcServers(); }},
         {k:"?", n:"How to set up PCTC Server", v:"", act:() => { closeMenu(); pctcServerHelp(); }}]));
@@ -3332,6 +3376,12 @@ document.addEventListener("click", e => {
   if ($("boot").classList.contains("on")){ endBoot(); return; }
   if ($("wake").classList.contains("on")){ dismissWake(); return; }
   if (CELE.open){ closeCele(); return; }
+  const hb = e.target.closest(".hint[data-btn]");
+  if (hb && (MENU.open || PIN.open || VIEW.open || KB.open || GP.open)){   // pop-up button rows: menus, PIN pad, photo viewer, keyboard, pickers
+    const b = hb.dataset.btn;
+    if (!["↕", "↔", "✣"].includes(b)){ const sw = P && P.swapAB && !$("prof").classList.contains("on") && (b === "A" || b === "B"); window.hudInput(sw ? (b === "A" ? "B" : "A") : b); }
+    return;
+  }
   const pk = e.target.closest("[data-pr]"); if (pk){ PIN.r = +pk.dataset.pr; PIN.c = +pk.dataset.pc; beep("sel"); pinPress(PROWS[PIN.r][PIN.c]); return; }
   if (PIN.open) return;
   if (BT.open){ if (e.target.closest("[data-done]")){ beep("back"); closeBtest(); } return; }

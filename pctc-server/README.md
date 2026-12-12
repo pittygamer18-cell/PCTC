@@ -27,4 +27,3 @@ Servers › **+ Add server** › **PC with PCTC Server**. PCTC finds the PC on y
 - **Temperatures on Windows:** Windows doesn't share CPU temperatures with apps. Run [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) in the background and PCTC Server picks them up. On Linux they work as is. `pip install psutil` adds a few extra readings everywhere.
 - **Wake-on-LAN** also has to be switched on in the PC's BIOS and in the network adapter's settings (Device Manager › network adapter › Power Management / Advanced › Wake on Magic Packet). It works best over a cable.
 - Only phones you paired can read anything beyond the PC's name. Keep PCTC Server on your home network (or a VPN like Tailscale) and **never** port-forward it to the internet.
-- It also works side by side with a NOVA server on the same PC (different ports).
